@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08090c">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; script-src 'self'">
+  <title>WFS Studio: your picture on your wrist</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-step="1">
+  <header>
+    <button type="button" id="back" class="icon" aria-label="Back">‹</button>
+    <ol id="progress" aria-label="Progress"><li></li><li></li><li></li><li></li></ol>
+    <span class="icon" aria-hidden="true"></span>
+  </header>
+
+  <main>
+    <div class="titles">
+      <h1 id="title"></h1>
+      <p id="subtitle"></p>
+    </div>
+
+    <div class="stage">
+      <canvas id="face" width="450" height="450" aria-label="Watch face preview"></canvas>
+      <label id="drop">
+        <span class="plus" aria-hidden="true">+</span>
+        <span>Choose picture</span>
+        <input type="file" id="dialFile" accept="image/png,image/jpeg,image/webp">
+      </label>
+    </div>
+
+    <!-- Simulator: try any time, date and always-on mode -->
+    <div class="sim" aria-label="Simulator">
+      <p id="simLabel"></p>
+      <input type="range" id="simTime" min="0" max="1439" step="1" aria-label="Time of day">
+      <div class="sim-row">
+        <div class="segments" role="radiogroup" aria-label="Speed">
+          <label><input type="radio" name="speed" value="live" checked><span>Live</span></label>
+          <label><input type="radio" name="speed" value="60"><span>1 min/s</span></label>
+          <label><input type="radio" name="speed" value="3600"><span>1 h/s</span></label>
+        </div>
+        <label class="chip-toggle"><input type="checkbox" id="aod"><span>Always-on</span></label>
+      </div>
+      <input type="date" id="simDate" aria-label="Date">
+    </div>
+
+    <p id="status" role="status"></p>
+
+    <textarea id="promptText" rows="4" readonly hidden aria-label="Message for Gemini"></textarea>
+
+    <!-- 1: fit the picture -->
+    <section data-for="1" class="needs-image">
+      <input type="range" id="zoom" min="0.5" max="4" step="0.01" value="1" aria-label="Zoom">
+      <button type="button" class="primary next">Continue</button>
+      <button type="button" class="quiet" id="change">Change picture</button>
+    </section>
+
+    <!-- 1: or start from a ready face package -->
+    <section data-for="1" class="package-start">
+      <label class="secondary">Upload a face package (.zip)<input type="file" id="packFile" accept=".zip,application/zip"></label>
+      <button type="button" class="quiet" id="copyGuide">Copy package instructions for your AI</button>
+      <textarea id="guideText" rows="5" readonly hidden aria-label="Package instructions"></textarea>
+    </section>
+
+    <!-- 2: Gemini makes every picture from one message -->
+    <section data-for="2">
+      <button type="button" class="primary" id="askAll">Ask Gemini for the pictures</button>
+      <label class="secondary">Upload Gemini's pictures<input type="file" id="partFiles" accept="image/png,image/jpeg,image/webp" multiple></label>
+      <div class="chips" aria-label="Pictures added">
+        <span data-chip="dial">Dial</span>
+        <span data-chip="hands">Hands</span>
+        <span data-chip="digits">Digits</span>
+        <span data-chip="letters">Day letters</span>
+      </div>
+      <canvas id="sheetPreview" hidden aria-label="Characters and hands found in your pictures"></canvas>
+      <button type="button" class="primary next">Continue</button>
+      <button type="button" class="quiet" id="clearParts">Start the pictures again</button>
+    </section>
+
+    <!-- 3: choose what moves -->
+    <section data-for="3">
+      <div class="segments" role="group" aria-label="What moves on your watch">
+        <label><input type="checkbox" data-part="hands" checked><span>Hands</span></label>
+        <label><input type="checkbox" data-part="time"><span>Time</span></label>
+        <label><input type="checkbox" data-part="weekday"><span>Day</span></label>
+        <label><input type="checkbox" data-part="day"><span>Date</span></label>
+      </div>
+      <div id="elementTools" class="panel" hidden>
+        <div class="segments" role="radiogroup" aria-label="Item to adjust" id="picker">
+          <label><input type="radio" name="picked" value="time"><span>Time</span></label>
+          <label><input type="radio" name="picked" value="weekday"><span>Day</span></label>
+          <label><input type="radio" name="picked" value="day"><span>Date</span></label>
+        </div>
+        <div class="tools">
+          <input type="range" id="textSize" min="14" max="110" step="1" aria-label="Text size">
+          <input type="color" id="textColor" aria-label="Text color">
+        </div>
+        <button type="button" class="secondary" id="fitWindow">Fit into its window</button>
+      </div>
+      <div id="handTools" class="panel">
+      <div id="customHands" class="panel" hidden>
+        <div class="segments" role="radiogroup" aria-label="Hand to adjust">
+          <label><input type="radio" name="hand" value="hour" checked><span>Hour</span></label>
+          <label><input type="radio" name="hand" value="min"><span>Minute</span></label>
+          <label><input type="radio" name="hand" value="sec"><span>Second</span></label>
+        </div>
+        <label class="slider">Length <input type="range" id="handLength" min="40" max="225" step="1"></label>
+        <label class="slider">Pivot <input type="range" id="handPivot" min="0.5" max="1" step="0.005"></label>
+      </div>
+      <div id="builtinHands" class="panel">
+      <div class="segments" role="radiogroup" aria-label="Hand style">
+        <label><input type="radio" name="style" value="baton" checked><span>Baton</span></label>
+        <label><input type="radio" name="style" value="sword"><span>Sword</span></label>
+        <label><input type="radio" name="style" value="needle"><span>Needle</span></label>
+      </div>
+      <div class="colors">
+        <label>Hands <input type="color" id="handColor" value="#f5f8fc"></label>
+        <label>Seconds <input type="color" id="secondColor" value="#fd4445"></label>
+      </div>
+      </div>
+      </div>
+      <button type="button" class="primary next">Continue</button>
+    </section>
+
+    <!-- 4: put it on the watch -->
+    <section data-for="4">
+      <input type="text" id="name" maxlength="30" value="My Watch Face" aria-label="Watch face name">
+      <button type="button" class="primary" id="build">Download watch face</button>
+      <details id="install">
+        <summary>How to add it to your watch</summary>
+        <p>For now this needs a computer with <a href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noopener">adb</a>, on the same Wi-Fi as your watch (Wear OS 4 or later).</p>
+        <ol>
+          <li>On the watch, tap <b>Software version</b> (in About watch) seven times.</li>
+          <li>In Developer options, turn on <b>Wireless debugging</b>.</li>
+          <li>Tap <b>Pair new device</b>, then run<code>adb pair IP:PORT</code></li>
+          <li>Run, with the port on the main screen,<code>adb connect IP:PORT</code></li>
+          <li>In the download folder, run<code id="installCommand"></code></li>
+          <li>Touch and hold your watch face and pick the new one.</li>
+        </ol>
+      </details>
+      <button type="button" class="quiet" id="restart">Make another</button>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

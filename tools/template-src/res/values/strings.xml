@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Exactly 30 characters: the website overwrites this with the face name. -->
+    <string name="app_name">WFS_NAME_PLACEHOLDER_000000000</string>
+</resources>
