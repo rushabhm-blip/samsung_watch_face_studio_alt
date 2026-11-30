@@ -2,7 +2,8 @@
 // Works in the browser and in Node 20+ (both provide WebCrypto).
 
 const NAME_PLACEHOLDER = 'WFS_NAME_PLACEHOLDER_000000000';
-const PACKAGE_PREFIX = 'com.wfsstudio.face.f';
+// Watch Face Push only accepts faces named <app package>.watchfacepush.<name>.
+const PACKAGE_PREFIX = 'com.wfsstudio.app.watchfacepush.f';
 const PACKAGE_PLACEHOLDER = PACKAGE_PREFIX + '0000000000';
 const SIG_RSA_SHA256 = 0x0103;
 const V2_BLOCK_ID = 0x7109871a;

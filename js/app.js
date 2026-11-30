@@ -320,10 +320,7 @@ function closePack() {
   go(1);
 }
 
-$('packFile').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
+async function choosePack(file) {
   say('Opening…');
   try {
     pack = await openPack(file);
@@ -333,7 +330,40 @@ $('packFile').addEventListener('change', async (e) => {
   } catch (error) {
     say(error.message);
   }
+}
+
+$('packFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) choosePack(file);
 });
+
+// Ready-made faces listed in samples/index.json.
+fetch('samples/index.json').then((r) => (r.ok ? r.json() : [])).then((faces) => {
+  for (const face of faces) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'gallery-item';
+    const picture = document.createElement('img');
+    picture.src = `samples/${face.file}.png`;
+    picture.alt = '';
+    const name = document.createElement('b');
+    name.textContent = face.name;
+    const about = document.createElement('small');
+    about.textContent = face.about;
+    button.append(picture, name, about);
+    button.addEventListener('click', async () => {
+      try {
+        const response = await fetch(`samples/${face.file}.zip`);
+        if (!response.ok) throw new Error('That face could not be loaded.');
+        await choosePack(new File([await response.blob()], `${face.file}.zip`));
+      } catch (error) {
+        say(error.message);
+      }
+    });
+    $('gallery').append(button);
+  }
+}).catch(() => {});
 
 // ---------- Simulator ----------
 
@@ -926,6 +956,23 @@ async function packForExport(images) {
   return { ...pack.face, fonts };
 }
 
+let lastApk = null;
+
+// Hands the face to the WFS Studio phone app. Most browsers refuse to share APK
+// files, so the app can also open the downloaded file itself.
+$('sendWatch').addEventListener('click', async () => {
+  if (lastApk && navigator.canShare?.({ files: [lastApk] })) {
+    try {
+      await navigator.share({ files: [lastApk] });
+      say('Choose WFS Studio to send it to your watch.');
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  say('Open the WFS Studio phone app, tap Choose face file and pick the download.');
+});
+
 async function png(source) {
   const blob = await new Promise((resolve) => source.toBlob(resolve, 'image/png'));
   return new Uint8Array(await blob.arrayBuffer());
@@ -961,6 +1008,8 @@ $('build').addEventListener('click', async () => {
       name: $('name').value, images, key: await signingKey(), layout,
     });
     download(new Blob([apk], { type: 'application/vnd.android.package-archive' }), fileName());
+    lastApk = new File([apk], fileName(), { type: 'application/vnd.android.package-archive' });
+    $('sendWatch').hidden = false;
     say('Downloaded. Now add it to your watch.');
     $('install').open = true;
   } catch (error) {

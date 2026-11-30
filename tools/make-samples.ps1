@@ -1,4 +1,5 @@
-# Rebuilds two of the older Antigravity faces as face packages in ../samples.
+# Rebuilds the older Antigravity faces as face packages in ../samples, with
+# a preview picture each and samples/index.json for the website's gallery.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $root = "$PSScriptRoot\..\.."
@@ -51,3 +52,30 @@ New-Package 'diagonal_caliber' "$root\diagonal_caliber_project\layers" @('bg', '
   ]
 }
 "@
+
+# Aperture Hour (also saved as luxury_diver): a cover with a window turns to show the hour.
+New-Package 'aperture_hour' "$root\extracted_layers" @('bg', 'bezel', 'hour', 'min', 'sec') @"
+{
+  "name": "Aperture Hour",
+  "layers": [
+    { "image": "bg.png" },
+    { "image": "bezel.png" },
+    { "image": "hour.png", "rotate": "([HOUR_0_23] % 12) * 30 + [MINUTE] * 0.5" },
+    { "image": "min.png", "rotate": "[MINUTE] * 6 + [SECOND] * 0.1" },
+    { "image": "sec.png", "rotate": "[SECOND] * 6", "show": "normal" }
+  ]
+}
+"@
+
+Copy-Item "$root\dual_drum_project\latest_preview.png" "$out\dual_drum.png"
+Copy-Item "$root\diagonal_caliber_project\latest_preview.png" "$out\diagonal_caliber.png"
+Copy-Item "$root\watchface-studio-app\gallery\luxury_diver\preview.png" "$out\aperture_hour.png"
+$utf8 = New-Object Text.UTF8Encoding $false
+[IO.File]::WriteAllText("$out\index.json", @"
+[
+  { "name": "Dual Drum", "file": "dual_drum", "about": "Sliding hour and minute drums" },
+  { "name": "Diagonal Caliber", "file": "diagonal_caliber", "about": "Turning number disc behind a fixed line" },
+  { "name": "Aperture Hour", "file": "aperture_hour", "about": "The hour shows through a turning window" }
+]
+"@, $utf8)
+"Wrote gallery index"

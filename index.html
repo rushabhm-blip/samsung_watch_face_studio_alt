@@ -58,6 +58,8 @@
 
     <!-- 1: or start from a ready face package -->
     <section data-for="1" class="package-start">
+      <p class="label">Or pick a ready-made face</p>
+      <div class="gallery" id="gallery"></div>
       <label class="secondary">Upload a face package (.zip)<input type="file" id="packFile" accept=".zip,application/zip"></label>
       <button type="button" class="quiet" id="copyGuide">Copy package instructions for your AI</button>
       <textarea id="guideText" rows="5" readonly hidden aria-label="Package instructions"></textarea>
@@ -127,8 +129,9 @@
     <section data-for="4">
       <input type="text" id="name" maxlength="30" value="My Watch Face" aria-label="Watch face name">
       <button type="button" class="primary" id="build">Download watch face</button>
+      <button type="button" class="secondary" id="sendWatch" hidden>Send to watch with the WFS Studio app</button>
       <details id="install">
-        <summary>How to add it to your watch</summary>
+        <summary>No app? Install it with a computer</summary>
         <p>For now this needs a computer with <a href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noopener">adb</a>, on the same Wi-Fi as your watch (Wear OS 4 or later).</p>
         <ol>
           <li>On the watch, tap <b>Software version</b> (in About watch) seven times.</li>

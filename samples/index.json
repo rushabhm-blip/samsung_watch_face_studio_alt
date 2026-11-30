@@ -1,0 +1,5 @@
+[
+  { "name": "Dual Drum", "file": "dual_drum", "about": "Sliding hour and minute drums" },
+  { "name": "Diagonal Caliber", "file": "diagonal_caliber", "about": "Turning number disc behind a fixed line" },
+  { "name": "Aperture Hour", "file": "aperture_hour", "about": "The hour shows through a turning window" }
+]
