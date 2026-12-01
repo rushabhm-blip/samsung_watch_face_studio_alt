@@ -782,10 +782,12 @@ function placeIn(kind, box, quiet = false) {
 // Small, solid, wider-than-tall areas of one color: the dial's date windows.
 function findWindows() {
   const data = background().getContext('2d').getImageData(0, 0, SIZE, SIZE).data;
-  const seen = new Uint8Array(SIZE * SIZE);
+  const seen = new Int32Array(SIZE * SIZE); // which area each pixel belongs to
   const found = [];
+  let id = 0;
   for (let start = 0; start < SIZE * SIZE; start++) {
     if (seen[start]) continue;
+    id++;
     const seed = [0, 1, 2].map((c) => data[start * 4 + c]);
     const stack = [start];
     let [left, top, right, bottom, count] = [SIZE, SIZE, 0, 0, 0];
@@ -793,7 +795,7 @@ function findWindows() {
       const i = stack.pop();
       if (seen[i]) continue;
       if (Math.max(...seed.map((v, c) => Math.abs(data[i * 4 + c] - v))) > 28) continue;
-      seen[i] = 1;
+      seen[i] = id;
       count++;
       const x = i % SIZE;
       const y = (i - x) / SIZE;
@@ -805,11 +807,26 @@ function findWindows() {
       if (y < SIZE - 1) stack.push(i + SIZE);
     }
     const box = { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+    if (box.height < 12 || box.height > 90 || box.width < box.height * 0.6 || box.width > 220) continue;
     const fill = count / (box.width * box.height);
+    // A window keeps a complete edge even when old text is left inside it,
+    // so also check how much of the edge (just inside the outline) is this area.
+    let edge = 0;
+    let onEdge = 0;
+    const check = (x, y) => { edge++; if (seen[y * SIZE + x] === id) onEdge++; };
+    for (let x = left + 1; x < right; x++) { check(x, top + 1); check(x, bottom - 1); }
+    for (let y = top + 1; y < bottom; y++) { check(left + 1, y); check(right - 1, y); }
+    const edges = onEdge / edge;
     const fromCenter = Math.hypot(box.x + box.width / 2 - C, box.y + box.height / 2 - C);
-    if (box.height >= 12 && box.height <= 90 && box.width >= box.height * 0.6 && box.width <= 220
-      && fill > 0.5 && fromCenter < C * 0.72) found.push({ ...box, fill });
+    const light = (seed[0] * 299 + seed[1] * 587 + seed[2] * 114) / 1000;
+    if ((fill > 0.5 || edges > 0.8) && fromCenter < C * 0.72) found.push({ ...box, fill, edges, light });
   }
+  // How far each area's brightness is from the dial's usual brightness.
+  const levels = [];
+  for (let i = 0; i < data.length; i += 4 * 37) levels.push((data[i] * 299 + data[i + 1] * 587 + data[i + 2] * 114) / 1000);
+  levels.sort((a, b) => a - b);
+  const usual = levels[levels.length >> 1];
+  for (const w of found) w.contrast = Math.abs(w.light - usual);
   return found;
 }
 
@@ -818,8 +835,21 @@ function autoPlace() {
   const wanted = ['weekday', 'day'].filter((k) => enabled.has(k) && !elements[k].moved);
   if (!wanted.length || !(cleaned || dial.image)) return;
   const all = findWindows();
-  const main = all.filter((w) => w.fill > 0.8).sort((a, b) => b.width * b.height - a.width * a.height)[0];
-  if (!main) return;
+  // A date window is a tidy box that stands out from the dial and is wider than tall.
+  const tidy = all.filter((w) => (w.fill > 0.8 || w.edges > 0.9) && w.width >= w.height * 1.1);
+  const score = (w) => w.width * w.height * (w.contrast > 60 ? 4 : 1);
+  const main = tidy.sort((a, b) => score(b) - score(a))[0];
+  if (!main) {
+    // No window found: at least keep the day and date apart, next to each other.
+    if (wanted.length === 2) {
+      const [day, date] = [elements.weekday, elements.day];
+      date.size = day.size;
+      date.y = day.y;
+      date.x = day.x + day.size * (unitWidth('weekday', font) / 2 + 0.3 + unitWidth('day', font) / 2);
+    }
+    say('The date window was not found. Drag the day and date into place, or use Fit into its window.');
+    return;
+  }
   const middle = (w) => w.y + w.height / 2;
   const gap = (w) => Math.min(Math.abs(w.x - (main.x + main.width)), Math.abs(main.x - (w.x + w.width)));
   // A second cell on the same line, right next to the main one.
