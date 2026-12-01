@@ -751,7 +751,10 @@ const sameBox = (a, b) => a && b && ['x', 'y', 'width', 'height'].every((k) => M
 function fitInto(kind, point) {
   const box = windowAt(point);
   if (!box) {
-    say('No window found there. Tap inside an empty, single-color window.');
+    Object.assign(elements[kind], { x: point[0], y: point[1], moved: true });
+    delete elements[kind].box;
+    pick(kind);
+    say(`No clear window there, so the ${LABELS[kind]} was centered on your tap. Adjust its size if needed.`);
     return;
   }
   placeIn(kind, box);
@@ -804,8 +807,8 @@ function findWindows() {
     const box = { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
     const fill = count / (box.width * box.height);
     const fromCenter = Math.hypot(box.x + box.width / 2 - C, box.y + box.height / 2 - C);
-    if (box.height >= 12 && box.height <= 90 && box.width >= box.height * 0.8 && box.width <= 220
-      && fill > 0.8 && fromCenter < C * 0.72) found.push(box);
+    if (box.height >= 12 && box.height <= 90 && box.width >= box.height * 0.6 && box.width <= 220
+      && fill > 0.5 && fromCenter < C * 0.72) found.push({ ...box, fill });
   }
   return found;
 }
@@ -814,20 +817,38 @@ function findWindows() {
 function autoPlace() {
   const wanted = ['weekday', 'day'].filter((k) => enabled.has(k) && !elements[k].moved);
   if (!wanted.length || !(cleaned || dial.image)) return;
-  const windows = findWindows().sort((a, b) => b.width * b.height - a.width * a.height);
-  const main = windows[0];
+  const all = findWindows();
+  const main = all.filter((w) => w.fill > 0.8).sort((a, b) => b.width * b.height - a.width * a.height)[0];
   if (!main) return;
-  // A second cell right next to the main one, on the same line: day left, date right.
-  const beside = windows.find((w) => w !== main && Math.abs((w.y + w.height / 2) - (main.y + main.height / 2)) < main.height / 2
-    && Math.min(Math.abs(w.x - (main.x + main.width)), Math.abs(main.x - (w.x + w.width))) < 14);
-  if (beside && wanted.length === 2) {
+  const middle = (w) => w.y + w.height / 2;
+  const gap = (w) => Math.min(Math.abs(w.x - (main.x + main.width)), Math.abs(main.x - (w.x + w.width)));
+  // A second cell on the same line, right next to the main one.
+  const beside = all.filter((w) => w !== main && Math.abs(middle(w) - middle(main)) < main.height / 2
+    && w.height > main.height * 0.6 && w.height < main.height * 1.5 && gap(w) < Math.max(14, main.height * 0.6))
+    .sort((a, b) => gap(a) - gap(b))[0];
+
+  if (wanted.length === 1) {
+    placeIn(wanted[0], main, true);
+  } else if (beside) {
+    // Day on the left, date on the right.
     const [first, second] = main.x < beside.x ? [main, beside] : [beside, main];
     placeIn('weekday', first, true);
     placeIn('day', second, true);
+  } else if (main.width >= main.height * 2.6) {
+    // One long window has room for both side by side.
+    placeIn('weekday', main, true);
+    placeIn('day', main, true);
   } else {
-    for (const k of wanted) placeIn(k, main, true);
+    // Only one cell was found. Use it for the part it suits, and put the other
+    // right next to it, where the second cell of a day-date window usually is.
+    const narrow = main.width < main.height * 1.6;
+    const next = narrow
+      ? { x: main.x - main.height * 2 - 2, y: main.y, width: main.height * 2, height: main.height }
+      : { x: main.x + main.width + 2, y: main.y, width: main.height * 1.3, height: main.height };
+    placeIn(narrow ? 'day' : 'weekday', main, true);
+    placeIn(narrow ? 'weekday' : 'day', next, true);
   }
-  say('Placed in the dial\'s window. Use Fit into its window if it is the wrong spot.');
+  say('Placed in the dial\'s window. If the day or date is off, use Fit into its window.');
 }
 
 $('fitWindow').addEventListener('click', () => {
